@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DMS Enterprise | Institutional Document Control</title>
+    <!-- External Assets -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-light: #6366f1;
+            --primary-dark: #3730a3;
+            --secondary: #64748b;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #0ea5e9;
+            --bg-main: #f8fafc;
+            --sidebar: #0f172a;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --glass: rgba(255, 255, 255, 0.8);
+            --radius-xl: 20px;
+            --radius-lg: 12px;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+        }
+
+        /* --- Global Reset & Base --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: var(--bg-main); color: var(--text-main); font-size: 14px; height: 100vh; overflow: hidden; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        /* --- Animations --- */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-in { animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+
+        /* --- 1. Authentication Layer --- */
+        #auth-layer {
+            position: fixed; inset: 0; z-index: 9999;
+            background: radial-gradient(circle at top left, #4f46e5, #1e293b);
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .auth-card {
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px);
+            padding: 3.5rem; border-radius: 28px; width: 450px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); text-align: center;
+        }
+
+        .brand-icon { font-size: 3.5rem; color: var(--primary); margin-bottom: 2rem; }
+        .form-input { 
+            width: 100%; padding: 1rem 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-lg);
+            margin-bottom: 1.25rem; outline: none; transition: 0.2s; font-size: 1rem;
+        }
+        .form-input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1); }
+        .btn { 
+            padding: 0.8rem 1.5rem; border-radius: 10px; font-weight: 600; cursor: pointer;
+            transition: 0.2s; border: none; display: inline-flex; align-items: center; gap: 0.6rem; font-size: 0.95rem;
+        }
+        .btn-primary { background: var(--primary); color: white; width: 100%; justify-content: center; height: 52px; }
+        .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+
+        /* --- 2. Main Application Structure --- */
+        #app-shell { display: none; height: 100vh; grid-template-columns: 280px 1fr; }
+
+        /* Sidebar Navigation */
+        .sidebar { background: var(--sidebar); color: #94a3b8; display: flex; flex-direction: column; padding: 2rem 1.25rem; border-right: 1px solid var(--border); }
+        .sidebar-brand { color: white; display: flex; align-items: center; gap: 1rem; font-size: 1.5rem; font-weight: 800; margin-bottom: 3.5rem; }
+        .nav-item { 
+            padding: 0.85rem 1.25rem; border-radius: 12px; margin-bottom: 0.5rem; cursor: pointer;
+            display: flex; align-items: center; gap: 1rem; transition: 0.2s; font-weight: 500;
+        }
+        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.08); color: white; }
+        .nav-item.active { background: var(--primary); color: white; }
+        .sidebar-footer { margin-top: auto; padding-top: 2rem; border-top: 1px solid rgba(255,255,255,0.05); }
+
+        /* Main View Container */
+        .view-port { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        header { 
+            height: 72px; padding: 0 3rem; background: var(--card); border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+        }
+        .search-bar { position: relative; width: 420px; }
+        .search-bar i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        .search-input { width: 100%; border: none; background: #f1f5f9; padding: 0.75rem 1rem 0.75rem 2.75rem; border-radius: 12px; outline: none; }
+
+        .content-scroll { padding: 2.5rem 3rem; overflow-y: auto; flex: 1; }
+
+        /* --- 3. View Components --- */
+        .section-view { display: none; }
+        .section-view.active { display: block; }
+
+        /* Stats & Dashboard */
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; margin-bottom: 2.5rem; }
+        .stat-card { background: var(--card); padding: 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+        .stat-value { font-size: 1.75rem; font-weight: 800; margin-bottom: 0.25rem; }
+        .chart-container { background: var(--card); border-radius: var(--radius-lg); padding: 2rem; border: 1px solid var(--border); height: 320px; }
+
+        /* Document Gallery & Table */
+        .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+        .data-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--border); }
+        .data-table th { background: #f8fafc; padding: 1rem; text-align: left; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border); }
+        .data-table td { padding: 1.25rem 1rem; border-bottom: 1px solid var(--border); border-right: none; }
+        .data-table tr:hover td { background: #f1f5f9; }
+
+        /* Category Grid */
+        .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.5rem; }
+        .cat-card { background: white; padding: 1.75rem; border-radius: 18px; border: 1px solid var(--border); cursor: pointer; transition: 0.2s; position: relative; }
+        .cat-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: var(--primary); }
+        .cat-dot { position: absolute; top: 1.5rem; right: 1.5rem; width: 8px; height: 8px; border-radius: 50%; }
+
+        /* Status Pills */
+        .badge { padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; }
+        .status-pending { background: #fef3c7; color: #92400e; }
+        .status-approved { background: #dcfce7; color: #166534; }
+        .status-rejected { background: #fee2e2; color: #991b1b; }
+
+        /* --- 4. Modals & Overlays --- */
+        .modal-root { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(6px); z-index: 5000; display: none; align-items: center; justify-content: center; }
+        .modal-body { background: white; width: 600px; max-width: 90%; border-radius: 28px; padding: 3rem; box-shadow: var(--shadow-lg); }
+
+        .drop-zone { border: 2px dashed #cbd5e1; border-radius: 20px; padding: 4rem 2rem; text-align: center; transition: 0.2s; cursor: pointer; background: #f8fafc; }
+        .drop-zone.active { border-color: var(--primary); background: rgba(79, 70, 229, 0.05); }
+
+        /* Progress Bar */
+        .progress-wrapper { height: 8px; width: 100%; background: #e2e8f0; border-radius: 10px; overflow: hidden; margin: 1rem 0; }
+        .progress-bar { height: 100%; width: 0%; background: var(--primary); transition: width 0.3s; }
+
+        /* Toast Notifications */
+        #toast-container { position: fixed; bottom: 2rem; right: 2rem; display: flex; flex-direction: column; gap: 0.75rem; z-index: 10000; }
+        .toast { background: var(--sidebar); color: white; padding: 1rem 1.5rem; border-radius: 12px; display: flex; align-items: center; gap: 1rem; box-shadow: var(--shadow-lg); animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+
+        /* View Modes */
+        .grid-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1.5rem; }
+        .doc-item { background: white; padding: 1.25rem; border-radius: 16px; border: 1px solid var(--border); text-align: center; cursor: pointer; transition: 0.2s; }
+        .doc-item:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: var(--primary); }
+        .doc-icon { font-size: 3rem; margin-bottom: 1rem; color: var(--primary-light); }
+    </style>
+</head>
+<body onload="DMS.init()">
+
+    <!-- AUTHENTICATION LAYER -->
+    <div id="auth-layer">
+        <div class="auth-card animate-in">
+            <div class="brand-icon"><i class="fas fa-fingerprint"></i></div>
+            <h1 style="font-size: 2.25rem; font-weight: 800; margin-bottom: 0.5rem; color: #0f172a;">DMS Central</h1>
+            <p style="color: #64748b; margin-bottom: 3rem; font-weight: 500;">Secure Enterprise Document Portal</p>
+            
+            <div style="text-align: left;">
+                <label style="font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.5rem; display: block;">Authorized Identifier</label>
+                <input type="text" id="login-user" class="form-input" placeholder="Enter username" value="Admin">
+                
+                <label style="font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.5rem; display: block;">Access Cipher</label>
+                <input type="password" id="login-pass" class="form-input" placeholder="Enter password" value="••••••••">
+            </div>
+            
+            <button class="btn btn-primary" onclick="DMS.Auth.handleLogin()">
+                Establish Secure Session <i class="fas fa-arrow-right"></i>
+            </button>
+            <p style="margin-top: 2rem; font-size: 0.8rem; color: #94a3b8;">Restricted Access • Encrypted v3.2</p>
+        </div>
+    </div>
+
+    <!-- MAIN APPLICATION SHELL -->
+    <div id="app-shell">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <i class="fas fa-layer-group" style="color: var(--primary-light);"></i>
+                <span>DMS Enterprise</span>
+            </div>
+            
+            <nav style="flex: 1;">
+                <div class="nav-item active" data-view="dashboard" onclick="DMS.UI.switchView('dashboard')">
+                    <i class="fas fa-chart-line"></i> Global Dashboard
+                </div>
+                <div class="nav-item" data-view="repository" onclick="DMS.UI.switchView('repository')">
+                    <i class="fas fa-folder-tree"></i> Document Vault
+                </div>
+                <div class="nav-item" data-view="approvals" onclick="DMS.UI.switchView('approvals')">
+                    <i class="fas fa-clipboard-check"></i> Approval Desk
+                    <span id="badge-approvals" style="margin-left: auto; background: var(--danger); color: white; font-size: 10px; padding: 2px 6px; border-radius: 10px; display: none;"></span>
+                </div>
+                <div class="nav-item" data-view="users" onclick="DMS.UI.switchView('users')">
+                    <i class="fas fa-user-shield"></i> Administration
+                </div>
+                <div class="nav-item" data-view="logs" onclick="DMS.UI.switchView('logs')">
+                    <i class="fas fa-history"></i> Immutable Logs
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
+                    <div style="width: 44px; height: 44px; background: var(--primary); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800;">AD</div>
+                    <div>
+                        <div id="user-display-name" style="font-weight: 700; color: white;">Administrator</div>
+                        <div style="font-size: 11px; color: #64748b;">Enterprise License</div>
+                    </div>
+                </div>
+                <div class="nav-item" style="color: var(--danger);" onclick="DMS.Auth.handleLogout()">
+                    <i class="fas fa-right-from-bracket"></i> Terminate Session
+                </div>
+            </div>
+        </aside>
+
+        <div class="view-port">
+            <header>
+                <div class="search-bar">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="global-search" class="search-input" placeholder="Search across all intelligence archives..." onkeyup="DMS.Documents.handleSearch(this.value)">
+                </div>
+                
+                <div style="display: flex; gap: 1.5rem; align-items: center;">
+                    <button class="btn" style="background: transparent; color: var(--text-muted); font-size: 1.2rem;" onclick="DMS.Utils.showToast('Notification queue empty.')">
+                        <i class="far fa-bell"></i>
+                    </button>
+                    <button class="btn btn-primary" onclick="DMS.UI.openModal('modal-upload')">
+                        <i class="fas fa-plus-circle"></i> Ingest Document
+                    </button>
+                </div>
+            </header>
+
+            <div class="content-scroll">
+                
+                <!-- VIEW: DASHBOARD -->
+                <div id="view-dashboard" class="section-view active animate-in">
+                    <div style="margin-bottom: 2.5rem;">
+                        <h2 style="font-size: 2rem; font-weight: 800;">Analytics Interface</h2>
+                        <p style="color: var(--text-muted); margin-top: 0.25rem;">Consolidated intelligence metrics for Document Control.</p>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div style="color: var(--primary); margin-bottom: 1rem;"><i class="fas fa-database fa-lg"></i></div>
+                            <div class="stat-value" id="stat-total-docs">0</div>
+                            <div style="color: var(--text-muted); font-size: 0.8rem; font-weight: 600;">DOCUMENTS INDEXED</div>
+                        </div>
+                        <div class="stat-card">
+                            <div style="color: var(--success); margin-bottom: 1rem;"><i class="fas fa-chart-pie fa-lg"></i></div>
+                            <div class="stat-value" id="stat-storage">0%</div>
+                            <div style="color: var(--text-muted); font-size: 0.8rem; font-weight: 600;">STORAGE QUOTA</div>
+                        </div>
+                        <div class="stat-card">
+                            <div style="color: var(--warning); margin-bottom: 1rem;"><i class="fas fa-clock fa-lg"></i></div>
+                            <div class="stat-value" id="stat-pending">0</div>
+                            <div style="color: var(--text-muted); font-size: 0.8rem; font-weight: 600;">PENDING APPROVAL</div>
+                        </div>
+                        <div class="stat-card">
+                            <div style="color: var(--info); margin-bottom: 1rem;"><i class="fas fa-users-viewfinder fa-lg"></i></div>
+                            <div class="stat-value" id="stat-users">0</div>
+                            <div style="color: var(--text-muted); font-size: 0.8rem; font-weight: 600;">ACTIVE OPERATORS</div>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
+                        <div class="chart-container">
+                            <h4 style="margin-bottom: 1.5rem; font-weight: 700;">Ingestion Activity (Last 30 Days)</h4>
+                            <canvas id="mainChart"></canvas>
+                        </div>
+                        <div class="stat-card" style="display: flex; flex-direction: column;">
+                            <h4 style="margin-bottom: 1.5rem; font-weight: 700;">Recent Transactions</h4>
+                            <div id="recent-feed" style="flex: 1; overflow-y: auto;">
+                                <!-- Activity entries here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW: REPOSITORY -->
+                <div id="view-repository" class="section-view animate-in">
+                    <div class="toolbar">
+                        <div>
+                            <h2 style="font-size: 1.75rem; font-weight: 800;">The Vault</h2>
+                            <p style="color: var(--text-muted);">Browsing secure hierarchical storage.</p>
+                        </div>
+                        <div style="display: flex; gap: 0.75rem;">
+                            <div class="btn" style="background: var(--card); border: 1px solid var(--border);" onclick="DMS.UI.toggleDocLayout('table')"><i class="fas fa-list"></i></div>
+                            <div class="btn" style="background: var(--card); border: 1px solid var(--border);" onclick="DMS.UI.toggleDocLayout('grid')"><i class="fas fa-grid-2"></i></div>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 240px 1fr; gap: 2rem;">
+                        <aside>
+                            <h5 style="text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-size: 0.75rem; margin-bottom: 1rem;">Primary Silos</h5>
+                            <div id="category-sidebar">
+                                <!-- Categories here -->
+                            </div>
+                            <button class="btn" style="width: 100%; justify-content: center; margin-top: 1rem; border: 1px dashed var(--border);" onclick="DMS.UI.openModal('modal-category')">
+                                <i class="fas fa-plus"></i> New Silo
+                            </button>
+                        </aside>
+                        
+                        <div>
+                            <div id="doc-render-area">
+                                <!-- Table or Grid rendered here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW: APPROVALS -->
+                <div id="view-approvals" class="section-view animate-in">
+                    <h2 style="margin-bottom: 0.5rem; font-weight: 800;">Institutional Gatekeeper</h2>
+                    <p style="color: var(--text-muted); margin-bottom: 2.5rem;">Perform compliance verification on pending data ingestion.</p>
+                    
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Subject Document</th>
+                                <th>Originator</th>
+                                <th>Timestamp</th>
+                                <th>Category</th>
+                                <th>Compliance</th>
+                                <th style="text-align: right;">Action Required</th>
+                            </tr>
+                        </thead>
+                        <tbody id="approval-table-body">
+                            <!-- Pending docs -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- VIEW: USERS -->
+                <div id="view-users" class="section-view animate-in">
+                    <div class="toolbar">
+                        <h2>Identity Management</h2>
+                        <button class="btn btn-primary" onclick="DMS.UI.openModal('modal-user')"><i class="fas fa-user-plus"></i>Provision Operator</button>
+                    </div>
+                    
+                    <div class="grid" id="user-render-grid">
+                        <!-- User Cards -->
+                    </div>
+                </div>
+
+                <!-- VIEW: LOGS -->
+                <div id="view-logs" class="section-view animate-in">
+                    <h2 style="margin-bottom: 2rem; font-weight: 800;">Audit Trail (Immutable)</h2>
+                    <div style="background: var(--card); border-radius: var(--radius-lg); border: 1px solid var(--border); padding: 1rem;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Event ID</th>
+                                    <th>Operator</th>
+                                    <th>Protocol Action</th>
+                                    <th>Target Resource</th>
+                                    <th>Timestamp</th>
+                                </tr>
+                            </thead>
+                            <tbody id="audit-log-body">
+                                <!-- Log events -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: UPLOAD -->
+    <div class="modal-root" id="modal-upload">
+        <div class="modal-body animate-in">
+            <h2 style="margin-bottom: 1rem;">Document Acquisition</h2>
+            <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+                <i class="fas fa-cloud-arrow-up" style="font-size: 3.5rem; color: var(--primary); margin-bottom: 1.5rem;"></i>
+                <h4 style="margin-bottom: 0.5rem; font-weight: 700;">Drag and drop secure documents</h4>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Maximum payload: 256MB / Tier-1 Encrypted</p>
+                <input type="file" id="file-input" style="display: none;" onchange="DMS.Documents.processFiles(this.files)">
+            </div>
+            
+            <div id="upload-progress-section" style="display: none; margin-top: 2rem;">
+                <div style="display: flex; justify-content: space-between; font-weight: 700; font-size: 0.85rem;">
+                    <span id="upload-filename">Processing...</span>
+                    <span id="upload-percentage">0%</span>
+                </div>
+                <div class="progress-wrapper">
+                    <div class="progress-bar" id="upload-pb"></div>
+                </div>
+                <p style="font-size: 11px; color: var(--text-muted);"><i class="fas fa-shield-halved"></i> Performing AES-256 Bit Encryption and Metadata Extraction...</p>
+            </div>
+
+            <div style="margin-top: 2rem;">
+                <label class="form-label" style="display: block; font-weight: 800; margin-bottom: 0.5rem;">Associated Silo</label>
+                <select class="form-input" id="upload-category">
+                    <!-- Categories -->
+                </select>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem;">
+                <button class="btn" style="background: #f1f5f9; color: #64748b;" onclick="DMS.UI.closeModal('modal-upload')">Abort</button>
+                <button class="btn btn-primary" id="btn-final-upload" onclick="DMS.Documents.initiateIngestion()">Commit to Vault</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: PREVIEW -->
+    <div class="modal-root" id="modal-preview">
+        <div class="modal-body animate-in" style="width: 800px; height: 90vh; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                <h2 id="preview-title">Document Intelligence</h2>
+                <button class="btn" style="background: transparent; color: var(--text-muted); font-size: 1.5rem;" onclick="DMS.UI.closeModal('modal-preview')"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <div id="preview-content" style="flex: 1; min-height: 0; background: #f8fafc; border-radius: 20px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; position: relative;">
+                <!-- Preview placeholder -->
+                <div style="text-align: center;">
+                    <i id="preview-icon" class="fas fa-file-pdf fa-5x" style="color: var(--danger); opacity: 0.2; margin-bottom: 1rem; display: block;"></i>
+                    <p style="font-weight: 700; color: var(--text-muted);">Encrypted Stream Buffer Active</p>
+                    <p style="font-size: 11px; color: var(--text-muted);">Institutional Watermark Pre-Rendered</p>
+                </div>
+            </div>
+
+            <div style="margin-top: 2rem; display: flex; justify-content: space-between; align-items: center;">
+                <div id="preview-meta" style="color: var(--text-muted); font-size: 0.85rem;">
+                    <!-- Meta info -->
+                </div>
+                <div style="display: flex; gap: 1rem;">
+                    <button class="btn btn-primary" onclick="DMS.Documents.downloadMock()"><i class="fas fa-download"></i> Extract</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: NEW CATEGORY -->
+    <div class="modal-root" id="modal-category">
+        <div class="modal-body animate-in">
+            <h2 style="margin-bottom: 1.5rem;">Initialize New Storage Silo</h2>
+            <div class="form-group">
+                <label class="form-label" style="display: block; font-weight: 800; margin-bottom: 0.5rem;">Silo Identifier</label>
+                <input type="text" id="new-cat-name" class="form-input" placeholder="e.g. STRATEGIC_PLANNING">
+            </div>
+            <div class="form-group">
+                <label class="form-label" style="display: block; font-weight: 800; margin-bottom: 0.5rem;">Descriptor</label>
+                <input type="text" id="new-cat-desc" class="form-input" placeholder="Brief metadata summary...">
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem;">
+                <button class="btn" style="background: #f1f5f9; color: #64748b;" onclick="DMS.UI.closeModal('modal-category')">Cancel</button>
+                <button class="btn btn-primary" onclick="DMS.Categories.handleCreate()">Create Sub-System</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: NEW USER -->
+    <div class="modal-root" id="modal-user">
+        <div class="modal-body animate-in">
+            <h2 style="margin-bottom: 1.5rem;">Provision New Operator</h2>
+            <div class="grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div>
+                    <label class="form-label" style="display: block; font-weight: 800; margin-bottom: 0.5rem;">Legitimate Name</label>
+                    <input type="text" id="user-name" class="form-input" placeholder="e.g. Jane Smith">
+                </div>
+                <div>
+                    <label class="form-label" style="display: block; font-weight: 800; margin-bottom: 0.5rem;">Security clearance</label>
+                    <select id="user-role" class="form-input">
+                        <option value="Admin">Tier-1 Admin</option>
+                        <option value="Editor">Tier-2 Editor</option>
+                        <option value="Viewer">Tier-3 Viewer</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="form-label" style="display: block; font-weight: 800; margin-bottom: 0.5rem;">Internal Email Address</label>
+                <input type="email" id="user-email" class="form-input" placeholder="jane@enterprise.com">
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem;">
+                <button class="btn" style="background: #f1f5f9; color: #64748b;" onclick="DMS.UI.closeModal('modal-user')">Abort</button>
+                <button class="btn btn-primary" onclick="DMS.Users.handleCreate()">Activate Identity</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <!-- CORE SYSTEM LOGIC -->
+    <script>
+        /**
+         * DMS ENTERPRISE CORE ENGINE
+         * An institutional-grade frontend application logic.
+         */
+        const DMS = {
+            state: {
+                currentUser: null,
+                documents: [],
+                categories: [],
+                users: [],
+                logs: [],
+                viewMode: 'table',
+                currentFilter: 'all',
+                storageMax: 1024 * 1024 * 100, // 100MB simulation
+            },
+
+            // --- SYSTEM INITIALIZATION ---
+            init: function() {
+                console.log("%c DMS ENTERPRISE CORE LOADED ", "background: #4f46e5; color: white; border-radius: 4px; padding: 4px;");
+                
+                // Load LocalStorage or Default Data
+                this.loadOrCreateData();
+                this.renderAll();
+                this.initCharts();
+            },
+
+            // --- 0. DATA PERSISTENCE & MOCK DATA ---
+            loadOrCreateData: function() {
+                const stored = localStorage.getItem('dms_vault_v3');
+                if (stored) {
+                    this.state = JSON.parse(stored);
+                } else {
+                    // Seed initial enterprise data
+                    this.state.categories = [
+                        { id: 'hr', name: 'Human Resources', desc: 'Employee records and contracts', color: '#4f46e5' },
+                        { id: 'fin', name: 'Finance Bureau', desc: 'Fiscal reports and invoices', color: '#10b981' },
+                        { id: 'leg', name: 'Legal Counsel', desc: 'Statutory and litigation docs', color: '#ef4444' },
+                        { id: 'ops', name: 'Operations', desc: 'Protocol and SOP documents', color: '#f59e0b' }
+                    ];
+
+                    this.state.users = [
+                        { id: 1, name: 'Admin Account', role: 'Admin', email: 'admin@dms.com', active: true, created: '2026-01-01' },
+                        { id: 2, name: 'Senior Editor', role: 'Editor', email: 'editor@dms.com', active: true, created: '2026-02-15' },
+                        { id: 3, name: 'Junior Auditor', role: 'Viewer', email: 'viewer@dms.com', active: false, created: '2026-03-01' }
+                    ];
+
+                    // Seed sample docs
+                    const samples = [
+                        { id: 101, name: 'Invoice_MAR_24.pdf', cat: 'fin', size: 1024 * 450, user: 'Admin Account', date: '2026-03-10', status: 'approved' },
+                        { id: 102, name: 'Labor_Contract_Draft.docx', cat: 'hr', size: 1024 * 120, user: 'Senior Editor', date: '2026-03-12', status: 'pending' },
+                        { id: 103, name: 'Strategic_Bylaws.pdf', cat: 'leg', size: 1024 * 220, user: 'Admin Account', date: '2026-03-14', status: 'pending' },
+                        { id: 104, name: 'Q1_Financial_Audit.xlsx', cat: 'fin', size: 1024 * 1800, user: 'Senior Editor', date: '2026-03-15', status: 'approved' }
+                    ];
+                    this.state.documents = samples;
+                    this.persist();
+                }
+            },
+
+            persist: function() {
+                localStorage.setItem('dms_vault_v3', JSON.stringify(this.state));
+            },
+
+            // --- 1. AUTHENTICATION MODULE ---
+            Auth: {
+                handleLogin: function() {
+                    const user = document.getElementById('login-user').value;
+                    if (user) {
+                        DMS.state.currentUser = { name: user, role: 'Admin' };
+                        document.getElementById('auth-layer').style.display = 'none';
+                        document.getElementById('app-shell').style.display = 'grid';
+                        document.getElementById('user-display-name').innerText = user;
+                        DMS.Utils.showToast(`Secure authentication successful. Welcome, ${user}.`);
+                        DMS.Utils.logEvent(user, 'AUTH_LOGIN', 'System Layer');
+                        DMS.renderAll();
+                    }
+                },
+                handleLogout: function() {
+                    DMS.state.currentUser = null;
+                    document.getElementById('auth-layer').style.display = 'flex';
+                    document.getElementById('app-shell').style.display = 'none';
+                    DMS.Utils.logEvent('System', 'AUTH_TERMINATE', 'User Layer');
+                }
+            },
+
+            // --- 2. UI / VIEW CONTROLLER ---
+            UI: {
+                switchView: function(viewId) {
+                    document.querySelectorAll('.section-view').forEach(v => v.classList.remove('active'));
+                    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                    
+                    document.getElementById(`view-${viewId}`).classList.add('active');
+                    document.querySelector(`[data-view="${viewId}"]`).classList.add('active');
+                    DMS.renderAll();
+                },
+                openModal: function(id) {
+                    document.getElementById(id).style.display = 'flex';
+                    if (id === 'modal-upload') this.resetUploadModal();
+                },
+                closeModal: function(id) {
+                    document.getElementById(id).style.display = 'none';
+                },
+                resetUploadModal: function() {
+                    document.getElementById('upload-progress-section').style.display = 'none';
+                    document.getElementById('drop-zone').style.display = 'block';
+                    document.getElementById('btn-final-upload').disabled = true;
+                    document.getElementById('btn-final-upload').style.opacity = '0.5';
+                    
+                    // Populate cat select
+                    const select = document.getElementById('upload-category');
+                    select.innerHTML = DMS.state.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                },
+                toggleDocLayout: function(mode) {
+                    DMS.state.viewMode = mode;
+                    DMS.Documents.render();
+                }
+            },
+
+            // --- 3. DOCUMENT MODULE ---
+            Documents: {
+                currentFiles: [],
+                
+                processFiles: function(files) {
+                    if (files.length > 0) {
+                        this.currentFiles = Array.from(files);
+                        document.getElementById('upload-filename').innerText = files[0].name;
+                        document.getElementById('btn-final-upload').disabled = false;
+                        document.getElementById('btn-final-upload').style.opacity = '1';
+                    }
+                },
+
+                initiateIngestion: function() {
+                    if (this.currentFiles.length === 0) return;
+                    
+                    const pSection = document.getElementById('upload-progress-section');
+                    const dz = document.getElementById('drop-zone');
+                    const pb = document.getElementById('upload-pb');
+                    const pctText = document.getElementById('upload-percentage');
+                    
+                    dz.style.display = 'none';
+                    pSection.style.display = 'block';
+                    
+                    let progress = 0;
+                    const interval = setInterval(() => {
+                        progress += 10;
+                        pb.style.width = `${progress}%`;
+                        pctText.innerText = `${progress}%`;
+                        
+                        if (progress >= 100) {
+                            clearInterval(interval);
+                            this.commitUpload();
+                        }
+                    }, 200);
+                },
+
+                commitUpload: function() {
+                    const file = this.currentFiles[0];
+                    const catId = document.getElementById('upload-category').value;
+                    const newDoc = {
+                        id: Date.now(),
+                        name: file.name,
+                        size: file.size || 1024 * 500,
+                        cat: catId,
+                        user: DMS.state.currentUser.name,
+                        date: new Date().toISOString().split('T')[0],
+                        status: 'pending'
+                    };
+
+                    DMS.state.documents.unshift(newDoc);
+                    DMS.Utils.logEvent(DMS.state.currentUser.name, 'DOC_INGEST', newDoc.name);
+                    DMS.persist();
+                    DMS.UI.closeModal('modal-upload');
+                    DMS.Utils.showToast(`Document [${file.name}] successfully ingested and queued for review.`);
+                    DMS.renderAll();
+                },
+
+                handleSearch: function(term) {
+                    term = term.toLowerCase();
+                    const filtered = term ? DMS.state.documents.filter(d => 
+                        d.name.toLowerCase().includes(term) || d.user.toLowerCase().includes(term)
+                    ) : DMS.state.documents;
+                    this.render(filtered);
+                },
+
+                filterByCategory: function(id) {
+                    DMS.state.currentFilter = id;
+                    document.querySelectorAll('.cat-item').forEach(i => i.classList.remove('active'));
+                    if(event) event.currentTarget.classList.add('active');
+                    this.render();
+                },
+
+                render: function(customList) {
+                    const target = document.getElementById('doc-render-area');
+                    let list = customList || (DMS.state.currentFilter === 'all' ? 
+                        DMS.state.documents : 
+                        DMS.state.documents.filter(d => d.cat === DMS.state.currentFilter));
+
+                    if (DMS.state.viewMode === 'table') {
+                        target.innerHTML = `
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Owner</th>
+                                        <th>Silo</th>
+                                        <th>Size</th>
+                                        <th>Status</th>
+                                        <th style="text-align: right;">Protocol</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${list.map(doc => `
+                                        <tr>
+                                            <td style="font-weight: 700; cursor: pointer;" onclick="DMS.Documents.openPreview(${doc.id})">
+                                                <i class="far ${DMS.Utils.getIconForFile(doc.name)} text-primary" style="margin-right: 0.75rem;"></i> ${doc.name}
+                                            </td>
+                                            <td>${doc.user}</td>
+                                            <td><span class="badge" style="background: #f1f5f9; color: #475569;">${doc.cat.toUpperCase()}</span></td>
+                                            <td>${DMS.Utils.formatBytes(doc.size)}</td>
+                                            <td><span class="badge status-${doc.status}">${doc.status.toUpperCase()}</span></td>
+                                            <td style="text-align: right;">
+                                                <button class="btn" onclick="DMS.Documents.openPreview(${doc.id})"><i class="fas fa-eye"></i></button>
+                                                <button class="btn" onclick="DMS.Documents.handleDelete(${doc.id})"><i class="fas fa-trash-can"></i></button>
+                                            </td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>`;
+                    } else {
+                        target.innerHTML = `
+                            <div class="grid-view">
+                                ${list.map(doc => `
+                                    <div class="doc-item" onclick="DMS.Documents.openPreview(${doc.id})">
+                                        <i class="far ${DMS.Utils.getIconForFile(doc.name)} doc-icon"></i>
+                                        <div style="font-weight: 700; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${doc.name}</div>
+                                        <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.5rem;">${doc.cat.toUpperCase()} • ${DMS.Utils.formatBytes(doc.size)}</div>
+                                    </div>
+                                `).join('')}
+                            </div>`;
+                    }
+                },
+
+                handleDelete: function(id) {
+                    if (confirm("Permanently purge this document from the vault? This cannot be undone.")) {
+                        const idx = DMS.state.documents.findIndex(d => d.id === id);
+                        const doc = DMS.state.documents[idx];
+                        DMS.state.documents.splice(idx, 1);
+                        DMS.Utils.logEvent(DMS.state.currentUser.name, 'DOC_PURGE', doc.name);
+                        DMS.persist();
+                        DMS.renderAll();
+                        DMS.Utils.showToast("Resource successfully purged.");
+                    }
+                },
+
+                openPreview: function(id) {
+                    const doc = DMS.state.documents.find(d => d.id === id);
+                    document.getElementById('preview-title').innerText = doc.name;
+                    document.getElementById('preview-icon').className = `far ${DMS.Utils.getIconForFile(doc.name)} fa-5x`;
+                    document.getElementById('preview-meta').innerHTML = `
+                        <strong>Silo:</strong> ${doc.cat.toUpperCase()} | 
+                        <strong>Owner:</strong> ${doc.user} | 
+                        <strong>Size:</strong> ${DMS.Utils.formatBytes(doc.size)} | 
+                        <strong>Hash:</strong> SHA-256 encrypted
+                    `;
+                    DMS.UI.openModal('modal-preview');
+                },
+
+                downloadMock: function() {
+                    DMS.Utils.showToast("Preparing encrypted fragment stream...");
+                    setTimeout(() => DMS.Utils.showToast("Extraction successful."), 1000);
+                }
+            },
+
+            // --- 4. APPROVAL WORKFLOW ---
+            Approvals: {
+                render: function() {
+                    const container = document.getElementById('approval-table-body');
+                    const pending = DMS.state.documents.filter(d => d.status === 'pending');
+                    
+                    document.getElementById('badge-approvals').innerText = pending.length;
+                    document.getElementById('badge-approvals').style.display = pending.length > 0 ? 'inline-block' : 'none';
+
+                    container.innerHTML = pending.length > 0 ? pending.map(doc => `
+                        <tr>
+                            <td style="font-weight: 700;"><i class="fas fa-file-signature text-warning" style="margin-right: 0.75rem;"></i> ${doc.name}</td>
+                            <td>${doc.user}</td>
+                            <td>${doc.date}</td>
+                            <td>${doc.cat.toUpperCase()}</td>
+                            <td><span class="badge status-pending">IN REVIEW</span></td>
+                            <td style="text-align: right;">
+                                <button class="btn" style="background: transparent; color: var(--success);" onclick="DMS.Approvals.handleApprove(${doc.id}, 'approved')"><i class="fas fa-check-circle fa-lg"></i></button>
+                                <button class="btn" style="background: transparent; color: var(--danger);" onclick="DMS.Approvals.handleApprove(${doc.id}, 'rejected')"><i class="fas fa-times-circle fa-lg"></i></button>
+                            </td>
+                        </tr>
+                    `).join('') : `<tr><td colspan="6" style="text-align: center; padding: 4rem; color: var(--text-muted);">Compliance Queue Clear</td></tr>`;
+                },
+
+                handleApprove: function(id, status) {
+                    const doc = DMS.state.documents.find(d => d.id === id);
+                    doc.status = status;
+                    DMS.Utils.logEvent(DMS.state.currentUser.name, `WORKFLOW_${status.toUpperCase()}`, doc.name);
+                    DMS.persist();
+                    DMS.renderAll();
+                    DMS.Utils.showToast(`Protocol action ${status} applied to ${doc.name}.`);
+                }
+            },
+
+            // --- 5. CATEGORY MODULE ---
+            Categories: {
+                handleCreate: function() {
+                    const name = document.getElementById('new-cat-name').value;
+                    const desc = document.getElementById('new-cat-desc').value;
+                    if (!name) return;
+
+                    const newCat = {
+                        id: name.toLowerCase().replace(/\s/g, '_'),
+                        name: name,
+                        desc: desc,
+                        color: '#' + Math.floor(Math.random()*16777215).toString(16)
+                    };
+
+                    DMS.state.categories.push(newCat);
+                    DMS.Utils.logEvent(DMS.state.currentUser.name, 'SILO_INIT', newCat.name);
+                    DMS.persist();
+                    DMS.UI.closeModal('modal-category');
+                    DMS.renderAll();
+                    DMS.Utils.showToast(`New storage silo [${name}] initialized.`);
+                },
+
+                render: function() {
+                    const container = document.getElementById('category-sidebar');
+                    const allCount = DMS.state.documents.length;
+                    
+                    let html = `
+                        <div class="nav-item ${DMS.state.currentFilter === 'all' ? 'active' : ''} cat-item" onclick="DMS.Documents.filterByCategory('all')" style="margin-bottom: 0.25rem;">
+                            <i class="fas fa-border-all"></i> All Archives 
+                            <span style="margin-left: auto; font-size: 11px; opacity: 0.6;">${allCount}</span>
+                        </div>
+                    `;
+
+                    html += DMS.state.categories.map(cat => {
+                        const count = DMS.state.documents.filter(d => d.cat === cat.id).length;
+                        return `
+                            <div class="nav-item ${DMS.state.currentFilter === cat.id ? 'active' : ''} cat-item" onclick="DMS.Documents.filterByCategory('${cat.id}')">
+                                <i class="fas fa-circle" style="color: ${cat.color}; font-size: 8px;"></i> ${cat.name}
+                                <span style="margin-left: auto; font-size: 11px; opacity: 0.6;">${count}</span>
+                            </div>
+                        `;
+                    }).join('');
+                    
+                    container.innerHTML = html;
+                }
+            },
+
+            // --- 6. USER MODULE ---
+            Users: {
+                handleCreate: function() {
+                    const name = document.getElementById('user-name').value;
+                    const role = document.getElementById('user-role').value;
+                    const email = document.getElementById('user-email').value;
+                    
+                    if (!name || !email) return;
+
+                    const newUser = {
+                        id: Date.now(),
+                        name: name,
+                        role: role,
+                        email: email,
+                        active: true,
+                        created: new Date().toISOString().split('T')[0]
+                    };
+
+                    DMS.state.users.push(newUser);
+                    DMS.Utils.logEvent(DMS.state.currentUser.name, 'USER_PROVISION', newUser.name);
+                    DMS.persist();
+                    DMS.UI.closeModal('modal-user');
+                    DMS.renderAll();
+                    DMS.Utils.showToast(`Identity for [${name}] provisioned.`);
+                },
+
+                toggleActive: function(id) {
+                    const user = DMS.state.users.find(u => u.id === id);
+                    user.active = !user.active;
+                    DMS.persist();
+                    DMS.renderAll();
+                    DMS.Utils.showToast(`Operational status of ${user.name} toggled.`);
+                },
+
+                render: function() {
+                    const container = document.getElementById('user-render-grid');
+                    container.innerHTML = DMS.state.users.map(u => `
+                        <div class="stat-card" style="position: relative;">
+                            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
+                                <div style="width: 48px; height: 48px; background: #eef2ff; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--primary);">
+                                    <i class="fas fa-user-tie fa-lg"></i>
+                                </div>
+                                <div>
+                                    <h5 style="margin: 0; font-weight: 700;">${u.name}</h5>
+                                    <p style="font-size: 11px; color: var(--text-muted);">${u.email}</p>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <span class="badge" style="background: var(--bg-main); color: var(--primary);">${u.role}</span>
+                                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                    <span style="font-size: 11px; font-weight: 800; color: ${u.active ? 'var(--success)' : '#94a3b8'}">● ${u.active ? 'ACTIVE' : 'LOCKED'}</span>
+                                    <button class="btn" style="padding: 4px 8px; font-size: 10px;" onclick="DMS.Users.toggleActive(${u.id})">Toggle</button>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            },
+
+            // --- 7. UTILS & SYSTEM HELPERS ---
+            Utils: {
+                showToast: function(msg) {
+                    const container = document.getElementById('toast-container');
+                    const toast = document.createElement('div');
+                    toast.className = 'toast animate-in';
+                    toast.innerHTML = `<i class="fas fa-info-circle" style="color: var(--primary-light);"></i> <span>${msg}</span>`;
+                    container.appendChild(toast);
+                    setTimeout(() => toast.remove(), 4000);
+                },
+
+                logEvent: function(user, action, target) {
+                    const evt = {
+                        id: 'EVT-' + Math.floor(Math.random()*10000),
+                        user: user,
+                        action: action,
+                        target: target,
+                        time: new Date().toLocaleTimeString()
+                    };
+                    DMS.state.logs.unshift(evt);
+                    if(DMS.state.logs.length > 50) DMS.state.logs.pop();
+                    this.renderLogs();
+                },
+
+                renderLogs: function() {
+                    const container = document.getElementById('audit-log-body');
+                    const recentFeed = document.getElementById('recent-feed');
+                    
+                    if(container) {
+                        container.innerHTML = DMS.state.logs.map(l => `
+                            <tr>
+                                <td style="font-family: monospace; font-size: 11px;">#${l.id}</td>
+                                <td><strong>${l.user}</strong></td>
+                                <td><span style="color: var(--primary); font-weight: 700;">${l.action}</span></td>
+                                <td style="color: var(--text-muted);">${l.target}</td>
+                                <td>${l.time}</td>
+                            </tr>
+                        `).join('') || `<tr><td colspan="5" style="text-align: center; padding: 2rem;">No system events yet.</td></tr>`;
+                    }
+
+                    if(recentFeed) {
+                        recentFeed.innerHTML = DMS.state.logs.slice(0, 5).map(l => `
+                            <div style="display: flex; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid #f1f5f9;">
+                                <div style="font-size: 1.25rem; color: var(--primary-light);"><i class="fas fa-bolt-lightning"></i></div>
+                                <div>
+                                    <div style="font-weight: 600; font-size: 0.85rem;">${l.user} <span style="font-weight: 400; color: #94a3b8;">${l.action}</span></div>
+                                    <div style="font-size: 10px; color: #94a3b8;">${l.time} • ${l.target}</div>
+                                </div>
+                            </div>
+                        `).join('');
+                    }
+                },
+
+                formatBytes: function(bytes, decimals = 2) {
+                    if (bytes === 0) return '0 Bytes';
+                    const k = 1024, dm = decimals < 0 ? 0 : decimals,
+                          sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                    const i = Math.floor(Math.log(bytes) / Math.log(k));
+                    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+                },
+
+                getIconForFile: function(name) {
+                    const ext = name.split('.').pop().toLowerCase();
+                    if (['pdf'].includes(ext)) return 'fa-file-pdf';
+                    if (['doc', 'docx'].includes(ext)) return 'fa-file-word';
+                    if (['xls', 'xlsx'].includes(ext)) return 'fa-file-excel';
+                    if (['jpg', 'png', 'svg'].includes(ext)) return 'fa-file-image';
+                    return 'fa-file-lines';
+                }
+            },
+
+            // --- 8. RENDER AGGREGATOR ---
+            renderAll: function() {
+                // Update Dashboard stats
+                const docs = DMS.state.documents;
+                const totalSize = docs.reduce((acc, d) => acc + d.size, 0);
+                const sizePct = Math.min(Math.round((totalSize / DMS.state.storageMax) * 100), 100);
+
+                document.getElementById('stat-total-docs').innerText = docs.length;
+                document.getElementById('stat-storage').innerText = `${sizePct}%`;
+                document.getElementById('stat-pending').innerText = docs.filter(d => d.status === 'pending').length;
+                document.getElementById('stat-users').innerText = DMS.state.users.filter(u => u.active).length;
+
+                // Sync UI components
+                DMS.Categories.render();
+                DMS.Documents.render();
+                DMS.Approvals.render();
+                DMS.Users.render();
+                DMS.Utils.renderLogs();
+                
+                if(this.charts.main) this.updateCharts();
+            },
+
+            // --- 9. ANALYTICS ENGINE ---
+            charts: { main: null },
+            initCharts: function() {
+                const ctx = document.getElementById('mainChart').getContext('2d');
+                this.charts.main = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['30d', '25d', '20d', '15d', '10d', '5d', 'Today'],
+                        datasets: [{
+                            label: 'Archive Ingestion (Cumulative)',
+                            data: [12, 19, 25, 32, 45, 60, DMS.state.documents.length],
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }]
+                    },
+                    options: { maintainAspectRatio: false, responsive: true, plugins: { legend: { display: false } } }
+                });
+            },
+            updateCharts: function() {
+                this.charts.main.data.datasets[0].data[6] = DMS.state.documents.length;
+                this.charts.main.update();
+            }
+        };
+    </script>
+</body>
+</html>
